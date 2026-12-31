@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d16">
+  <title>Chris Class</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Chris Class Startseite">
+        <span class="brand-mark">C</span>
+        <span>chris<span class="brand-light">class</span></span>
+      </a>
+      <div class="top-actions">
+        <span id="connection-state" class="connection"><i></i> Verbinde …</span>
+        <button id="logout-btn" class="button button-ghost hidden" type="button">Abmelden</button>
+      </div>
+    </header>
+
+    <section id="auth-view" class="auth-layout">
+      <div class="intro">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> DEIN PERSÖNLICHER SCHULBEREICH</div>
+        <h1>Schule. Lernen.<br><span>Alles im Blick.</span></h1>
+        <p class="intro-copy">Dein digitaler Lernplatz für den Schulalltag am Leibniz-Gymnasium Altdorf.</p>
+        <div class="feature-pills">
+          <span>Aufgaben</span><span>Kalender</span><span>Lernfortschritt</span>
+        </div>
+      </div>
+
+      <div class="glass auth-card">
+        <div class="auth-tabs">
+          <button class="auth-tab active" data-mode="login" type="button">Anmelden</button>
+          <button class="auth-tab" data-mode="signup" type="button">Konto erstellen</button>
+        </div>
+        <form id="auth-form">
+          <label id="name-field" class="field hidden">
+            <span>Anzeigename</span>
+            <input id="display-name" type="text" maxlength="60" autocomplete="nickname" placeholder="Wie sollen dich andere sehen?">
+          </label>
+          <label class="field">
+            <span>E-Mail-Adresse</span>
+            <input id="email" type="email" autocomplete="email" placeholder="name@beispiel.de" required>
+          </label>
+          <label class="field">
+            <span>Passwort</span>
+            <input id="password" type="password" autocomplete="current-password" minlength="8" placeholder="Mindestens 8 Zeichen" required>
+          </label>
+          <button id="auth-submit" class="button button-primary full" type="submit">Anmelden <span>→</span></button>
+        </form>
+        <button id="reset-password" class="text-button" type="button">Passwort vergessen?</button>
+        <p id="auth-message" class="message" role="status"></p>
+        <p class="fineprint">Mit der Registrierung wird zunächst ein Zugang beantragt. Ein Administrator muss ihn freischalten.</p>
+      </div>
+    </section>
+
+    <section id="app-view" class="hidden">
+      <div class="welcome-row">
+        <div>
+          <div class="eyebrow">CHRIS CLASS · LEIBNIZ-GYMNASIUM ALTDORF</div>
+          <h1 id="welcome-title">Willkommen zurück.</h1>
+          <p id="welcome-subtitle" class="muted">Dein Schulbereich auf einen Blick.</p>
+        </div>
+        <div id="role-chip" class="role-chip">SCHÜLERBEREICH</div>
+      </div>
+
+      <section id="pending-panel" class="glass status-panel hidden">
+        <div class="status-icon">⌛</div>
+        <div>
+          <h2>Dein Zugang wird geprüft</h2>
+          <p>Dein Account wurde erstellt. Sobald ein Administrator dich freigeschaltet hat, kannst du Chris Class nutzen.</p>
+        </div>
+      </section>
+
+      <section id="rejected-panel" class="glass status-panel hidden">
+        <div class="status-icon">!</div>
+        <div>
+          <h2>Zugang derzeit nicht freigegeben</h2>
+          <p>Bitte wende dich an die zuständige Administration deiner Schule.</p>
+        </div>
+      </section>
+
+      <section id="student-panel" class="hidden">
+        <div class="section-heading">
+          <div><div class="eyebrow">DEIN ÜBERBLICK</div><h2>Dein Schulalltag, organisiert.</h2></div>
+        </div>
+        <div class="feature-grid">
+          <article class="glass feature-card"><span class="tile-icon blue">▤</span><h3>Aufgaben</h3><p>Behalte Hausaufgaben und To-dos im Blick.</p><span class="coming">Demnächst</span></article>
+          <article class="glass feature-card"><span class="tile-icon violet">▦</span><h3>Kalender</h3><p>Plane Schultermine und wichtige Ereignisse.</p><span class="coming">Demnächst</span></article>
+          <article class="glass feature-card"><span class="tile-icon pink">✎</span><h3>Noten</h3><p>Dokumentiere deine Leistungen übersichtlich.</p><span class="coming">Demnächst</span></article>
+          <article class="glass feature-card"><span class="tile-icon mint">✈</span><h3>Lernflug</h3><p>Mach aus konzentrierter Lernzeit eine Reise.</p><span class="coming">Demnächst</span></article>
+        </div>
+      </section>
+
+      <section id="admin-panel" class="hidden">
+        <div class="admin-heading">
+          <div><div class="eyebrow">VERWALTUNG</div><h2>Admin-Dashboard</h2><p class="muted">Registrierungen prüfen und Benutzerzugänge verwalten.</p></div>
+          <button id="refresh-users" class="button button-secondary" type="button">↻ Aktualisieren</button>
+        </div>
+        <div class="admin-stats">
+          <div class="glass stat-card"><span>Alle Accounts</span><strong id="stat-total">—</strong></div>
+          <div class="glass stat-card"><span>Warten auf Freigabe</span><strong id="stat-pending">—</strong></div>
+          <div class="glass stat-card"><span>Freigeschaltet</span><strong id="stat-approved">—</strong></div>
+        </div>
+        <div class="glass users-card">
+          <div class="users-toolbar"><h3>Benutzerverwaltung</h3><span id="users-updated" class="muted small"></span></div>
+          <div id="users-list" class="users-list"><div class="loading-line">Lade Benutzer …</div></div>
+          <p id="admin-message" class="message" role="status"></p>
+        </div>
+        <p class="admin-note">Hinweis: Die Liste zeigt Profile aus Chris Class. E-Mail-Adressen werden hier bewusst nicht abgefragt oder angezeigt.</p>
+      </section>
+    </section>
+
+    <footer><span>© 2026 Chris Class</span><span>Einfacher lernen. Besser organisiert.</span></footer>
+  </main>
+</body>
+</html>
