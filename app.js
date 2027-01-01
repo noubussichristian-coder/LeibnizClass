@@ -539,6 +539,16 @@ async function handleClassRequestAction(requestId, action, button) {
       const button = event.target.closest("button[data-user][data-status]");
       if (button) updateUserStatus(button.dataset.user, button.dataset.status, button);
     });
+    $("admin-panel").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-class-request-action][data-request-id]");
+  if (!button) return;
+
+  handleClassRequestAction(
+    button.dataset.requestId,
+    button.dataset.classRequestAction,
+    button
+  );
+});
     $("reset-password").addEventListener("click", async () => {
       const email = $("email").value.trim();
       if (!email) return setMessage("auth-message", "Bitte gib zuerst deine E-Mail-Adresse ein.", true);
