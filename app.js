@@ -61,8 +61,18 @@
     show($("pending-panel"), !isAdmin && p.approval_status === "pending");
     show($("rejected-panel"), !isAdmin && ["rejected", "suspended"].includes(p.approval_status));
     show($("student-panel"), !isAdmin && p.approval_status === "approved");
-    show($("admin-panel"), isAdmin);
-    if (isAdmin) { loadUsers(); loadClasses(); }
+show($("admin-panel"), isAdmin);
+
+if (!isAdmin && p.approval_status === "approved") {
+  initStudentClassUI();
+}
+
+if (isAdmin) {
+  initAdminClassRequestsUI();
+  loadUsers();
+  loadClasses();
+  loadClassRequests();
+}
   }
 
   function escapeHtml(value) {
