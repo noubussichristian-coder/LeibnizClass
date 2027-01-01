@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d16">
+  <title>Chris Class</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js?v=20270101"></script>
+  <script defer src="app.js?v=20270105"></script>
+<style>
+.class-admin-heading{margin-top:34px}
+.class-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.class-form .field{display:flex;flex-direction:column;gap:7px}
+.class-form input,.class-form select,.admin-filters input,.admin-filters select{width:100%;box-sizing:border-box}
+.class-form-actions{display:flex;align-items:end;gap:10px}
+.class-list-heading{margin-top:26px}
+.class-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.class-row:last-child{border-bottom:0}
+.class-title{font-weight:650}.class-meta{font-size:.84rem;opacity:.7;margin-top:4px}
+.class-actions{display:flex;gap:8px;flex-wrap:wrap}.class-inactive{opacity:.55}
+.timetable-day{margin-top:20px}.timetable-day h4{margin:0 0 8px;color:#a9c8ff}
+.timetable-entry{display:grid;grid-template-columns:82px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.timetable-time{font-variant-numeric:tabular-nums;color:#a9c8ff;font-size:.88rem}
+.timetable-subject{font-weight:650}.timetable-detail{font-size:.84rem;opacity:.7;margin-top:4px}
+.timetable-actions{display:flex;gap:7px;flex-wrap:wrap}
+.timetable-card{margin-top:24px}.timetable-card select{max-width:100%}
+.calendar-date{font-variant-numeric:tabular-nums;color:#a9c8ff;font-size:.88rem;min-width:145px}
+.calendar-kind{display:inline-block;font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;color:#b9d1ff;border:1px solid rgba(169,200,255,.25);border-radius:999px;padding:4px 8px;margin-bottom:6px}
+.calendar-description{font-size:.84rem;opacity:.72;margin-top:5px;white-space:pre-wrap}
+.topbar{position:relative}
+.notification-toggle{position:relative}
+.notification-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#8db8ff;color:#07101f;font-size:.7rem;font-weight:800}
+.notifications-panel{position:absolute;z-index:20;right:0;top:66px;width:min(420px,calc(100vw - 32px));max-height:min(70vh,560px);overflow:auto;padding:18px;box-sizing:border-box;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.notifications-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.notifications-heading h3{margin:4px 0 0}
+.notifications-list{display:flex;flex-direction:column}
+.notification-item{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.notification-item:last-child{border-bottom:0}
+.notification-copy{min-width:0}
+.notification-copy strong{display:block;font-size:.92rem}
+.notification-copy p{margin:5px 0;font-size:.84rem;opacity:.78;white-space:pre-wrap}
+.notification-copy span{font-size:.74rem;opacity:.55}
+.notification-unread{border-left:2px solid #8db8ff;padding-left:10px}
+.notification-read{opacity:.62}
+@media(max-width:650px){.notifications-panel{right:0;top:58px}.notification-toggle span{display:none}}
+.calendar-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.calendar-row:last-child{border-bottom:0}
+@media(max-width:650px){.calendar-row{align-items:flex-start;flex-direction:column}.calendar-date{min-width:0}}
+@media(max-width:650px){
+ .class-form{grid-template-columns:1fr}.class-row{align-items:flex-start;flex-direction:column}
+ .class-form-actions{align-items:center}.timetable-entry{grid-template-columns:1fr;gap:5px}
+ .timetable-actions{margin-top:6px}
+}
+
+.notifications-tools{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.notifications-tools .button{padding:9px 11px;font-size:.78rem}
+.notifications-summary{margin:5px 0 0;font-size:.76rem;opacity:.62}
+.notification-filters{display:flex;gap:7px;margin:12px 0 4px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.08)}
+.notification-filter{border:1px solid rgba(169,200,255,.16);background:rgba(255,255,255,.035);color:inherit;border-radius:999px;padding:7px 12px;font:inherit;font-size:.76rem;cursor:pointer}
+.notification-filter.active{background:rgba(141,184,255,.17);border-color:rgba(141,184,255,.55);color:#c5dcff}
+.notification-category{display:inline-block;margin-bottom:6px;padding:3px 8px;border:1px solid rgba(141,184,255,.22);border-radius:999px;color:#a9c8ff;font-size:.66rem!important;letter-spacing:.04em;text-transform:uppercase;opacity:1!important}
+.notification-status{font-size:.72rem;opacity:.55;white-space:nowrap;padding-top:5px}
+@media(max-width:480px){.notifications-heading{align-items:flex-start}.notifications-tools{gap:5px}.notifications-tools .button{padding:8px}.notification-filters{gap:5px}.notification-filter{padding:7px 10px}}
+
+.learning-card{overflow:hidden}.learning-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+.learning-stat{padding:14px;border:1px solid rgba(169,200,255,.13);background:rgba(255,255,255,.035);border-radius:14px;min-width:0}
+.learning-stat span{display:block;font-size:.74rem;opacity:.65;margin-bottom:7px}.learning-stat strong{font-size:1.15rem;color:#c5dcff}
+.learning-progress{margin:8px 0 22px}.learning-progress-track{height:9px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden}.learning-progress-fill{height:100%;width:0;background:linear-gradient(90deg,#78aaff,#9bd9ff);border-radius:99px;transition:width .25s}.learning-progress>span{display:block;margin-top:7px;font-size:.75rem;opacity:.65}
+.learning-form{display:grid;grid-template-columns:1fr 1.5fr;gap:14px}.learning-form input,.learning-form select{width:100%;box-sizing:border-box}
+.learning-session{margin-top:16px;padding:22px;border:1px solid rgba(141,184,255,.18);background:rgba(141,184,255,.045);border-radius:16px;text-align:center}
+.learning-timer{font-size:clamp(2rem,6vw,3rem);font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:.04em;color:#d4e5ff}.learning-active{display:flex;flex-direction:column;gap:4px;margin:8px 0 14px}.learning-active span{font-size:.84rem;opacity:.7}.learning-actions{display:flex;justify-content:center;gap:9px;margin:12px 0}.learning-session>.muted{margin:8px 0 0}.learning-history-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.07)}.learning-history-row:last-child{border-bottom:0}.learning-history-meta{font-size:.78rem;opacity:.62;margin-top:4px}.learning-history-result{text-align:right;white-space:nowrap}.learning-history-result strong,.learning-history-result span{display:block}.learning-history-result strong{color:#a9c8ff}.learning-history-result span{font-size:.76rem;opacity:.6;margin-top:3px}
+@media(max-width:650px){.learning-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.learning-form{grid-template-columns:1fr}.learning-actions{flex-direction:column}.learning-actions .button{width:100%}}
+
+
+.learning-map-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 12px}.learning-map-heading h3{margin:5px 0}.learning-map-chip{font-size:.68rem;letter-spacing:.08em;color:#a9c8ff;border:1px solid rgba(141,184,255,.25);border-radius:999px;padding:7px 10px;white-space:nowrap}.learning-map-wrap{border:1px solid rgba(141,184,255,.2);border-radius:18px;overflow:hidden;background:#081629}.learning-map-wrap #learning-world-map{display:block;width:100%;height:390px;background:#081629;z-index:1}.learning-map-wrap .leaflet-container{font-family:inherit;background:#081629}.learning-map-wrap .leaflet-control-attribution{font-size:9px;background:rgba(5,12,24,.75);color:#c5d7ed}.learning-map-wrap .leaflet-control-attribution a{color:#9bcaff}.learning-map-pin{background:transparent;border:0}.learning-pin-origin,.learning-pin-destination{display:block;width:14px;height:14px;border-radius:50%;border:3px solid #d5eaff;box-shadow:0 0 0 5px rgba(125,185,255,.2),0 0 18px #8ccaff;background:#8ccaff}.learning-pin-destination{background:#75e0b5;border-color:#d6fff0;box-shadow:0 0 0 5px rgba(90,220,170,.2),0 0 18px #75e0b5}.learning-plane-pin{display:grid;place-items:center;background:rgba(8,24,44,.92);border:1px solid rgba(160,210,255,.8);border-radius:50%;color:#fff;font-size:19px;box-shadow:0 3px 14px #0008}.learning-map-route{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;padding:13px 16px;background:rgba(255,255,255,.035);border-top:1px solid rgba(141,184,255,.13)}.learning-map-route>div:last-child{text-align:right}.learning-map-route span{display:block;font-size:.63rem;letter-spacing:.09em;opacity:.55;margin-bottom:4px}.learning-map-route strong{font-size:.82rem;color:#d4e5ff}.learning-route-distance{text-align:center}.learning-flight-form{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:18px}.learning-flight-form input,.learning-flight-form select{width:100%;box-sizing:border-box}.learning-board-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:18px;padding:17px;border:1px solid rgba(141,184,255,.2);border-radius:15px;background:rgba(141,184,255,.055)}.learning-board-row strong,.learning-board-row span{display:block}.learning-board-row span{font-size:.8rem;opacity:.65;margin-top:4px}.learning-board-row .button{flex-shrink:0}
+@media(max-width:650px){.learning-flight-form{grid-template-columns:1fr}.learning-map-heading{align-items:flex-start;flex-direction:column}.learning-map-route{grid-template-columns:1fr;gap:9px}.learning-map-route>div:last-child,.learning-route-distance{text-align:left}.learning-board-row{align-items:stretch;flex-direction:column}.learning-board-row .button{width:100%}}
+
+</style>
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Chris Class Startseite">
+        <span class="brand-mark">C</span><span>chris<span class="brand-light">class</span></span>
+      </a>
+      <div class="top-actions">
+        <button id="notification-toggle" class="button button-secondary notification-toggle hidden" type="button" aria-expanded="false" aria-label="Benachrichtigungen">♧ <span>Mitteilungen</span><b id="notification-count" class="notification-count hidden">0</b></button>
+        <span id="connection-state" class="connection"><i></i> Verbinde …</span>
+        <button id="logout-btn" class="button button-ghost hidden" type="button">Abmelden</button>
+      </div>
+      <section id="notifications-panel" class="glass notifications-panel hidden" aria-label="Benachrichtigungen">
+        <div class="notifications-heading">
+          <div><div class="eyebrow">CHRIS CLASS</div><h3>Benachrichtigungen</h3><p id="notifications-summary" class="notifications-summary">Deine aktuellen Mitteilungen</p></div>
+          <div class="notifications-tools">
+            <button id="notifications-refresh" class="button button-secondary" type="button" aria-label="Aktualisieren">↻</button>
+            <button id="notifications-mark-all" class="button button-secondary" type="button">Alle gelesen</button>
+          </div>
+        </div>
+        <div class="notification-filters" role="group" aria-label="Benachrichtigungen filtern">
+          <button type="button" class="notification-filter active" data-notification-filter="all" aria-pressed="true">Alle</button>
+          <button type="button" class="notification-filter" data-notification-filter="unread" aria-pressed="false">Ungelesen</button>
+          <button type="button" class="notification-filter" data-notification-filter="read" aria-pressed="false">Gelesen</button>
+        </div>
+        <div id="notifications-list" class="notifications-list"><div class="empty-state">Melde dich an, um deine Benachrichtigungen zu sehen.</div></div>
+      </section>
+    </header>
+
+    <section id="auth-view" class="auth-layout">
+      <div class="intro">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> DEIN PERSÖNLICHER SCHULBEREICH</div>
+        <h1>Schule. Lernen.<br><span>Alles im Blick.</span></h1>
+        <p class="intro-copy">Dein digitaler Lernplatz für den Schulalltag am Leibniz-Gymnasium Altdorf.</p>
+        <div class="feature-pills"><span>Aufgaben</span><span>Kalender</span><span>Lernfortschritt</span></div>
+      </div>
+      <div class="glass auth-card">
+        <div class="auth-tabs">
+          <button class="auth-tab active" data-mode="login" type="button">Anmelden</button>
+          <button class="auth-tab" data-mode="signup" type="button">Konto erstellen</button>
+        </div>
+        <form id="auth-form">
+          <label id="name-field" class="field hidden"><span>Anzeigename</span><input id="display-name" type="text" maxlength="60" autocomplete="nickname" placeholder="Wie sollen dich andere sehen?"></label>
+          <label class="field"><span>E-Mail-Adresse</span><input id="email" type="email" autocomplete="email" placeholder="name@beispiel.de" required></label>
+          <label class="field"><span>Passwort</span><input id="password" type="password" autocomplete="current-password" minlength="8" placeholder="Mindestens 8 Zeichen" required></label>
+          <button id="auth-submit" class="button button-primary full" type="submit">Anmelden <span>→</span></button>
+        </form>
+        <button id="reset-password" class="text-button" type="button">Passwort vergessen?</button>
+        <p id="auth-message" class="message" role="status"></p>
+        <p class="fineprint">Mit der Registrierung wird zunächst ein Zugang beantragt. Ein Administrator muss ihn freischalten.</p>
+      </div>
+    </section>
+
+    <section id="app-view" class="hidden">
+      <div class="welcome-row">
+        <div><div class="eyebrow">CHRIS CLASS · LEIBNIZ-GYMNASIUM ALTDORF</div><h1 id="welcome-title">Willkommen zurück.</h1><p id="welcome-subtitle" class="muted">Dein Schulbereich auf einen Blick.</p></div>
+        <div id="role-chip" class="role-chip">SCHÜLERBEREICH</div>
+      </div>
+
+      <section id="pending-panel" class="glass status-panel hidden"><div class="status-icon">⌛</div><div><h2>Dein Zugang wird geprüft</h2><p>Dein Account wurde erstellt. Sobald ein Administrator dich freigeschaltet hat, kannst du Chris Class nutzen.</p></div></section>
+      <section id="rejected-panel" class="glass status-panel hidden"><div class="status-icon">!</div><div><h2>Zugang derzeit nicht freigegeben</h2><p>Bitte wende dich an die zuständige Administration deiner Schule.</p></div></section>
+
+      <section id="student-panel" class="hidden">
+        <div class="section-heading"><div><div class="eyebrow">DEIN ÜBERBLICK</div><h2>Dein Schulalltag, organisiert.</h2></div></div>
+        <div class="feature-grid">
+          <article class="glass feature-card"><span class="tile-icon blue">▤</span><h3>Aufgaben</h3><p>Behalte Hausaufgaben und To-dos im Blick.</p><span class="coming">Demnächst</span></article>
+          <article class="glass feature-card"><span class="tile-icon violet">▦</span><h3>Kalender</h3><p>Plane Schultermine und wichtige Ereignisse.</p><span class="coming">Demnächst</span></article>
+          <article class="glass feature-card"><span class="tile-icon pink">✎</span><h3>Noten</h3><p>Dokumentiere deine Leistungen übersichtlich.</p><span class="coming">Demnächst</span></article>
+          <article class="glass feature-card"><span class="tile-icon mint">✈</span><h3>Lernflug</h3><p>Mach aus konzentrierter Lernzeit eine Reise.</p><span class="coming">Jetzt verfügbar</span></article>
+        </div>
+
+        <section class="glass users-card timetable-card learning-card" id="learning-flight-card">
+          <div class="users-toolbar"><div><div class="eyebrow">DEIN FORTSCHRITT</div><h3>✈ Lernflug</h3><p class="muted">Plane deine Lernreise, boarde dein Flugzeug und sammle XP auf dem Weg zu deinem Ziel.</p></div><button id="learning-refresh" class="button button-secondary" type="button">↻ Aktualisieren</button></div>
+          <div class="learning-stats">
+            <div class="learning-stat"><span>Aktuelles Level</span><strong id="learning-level">Level 1</strong></div><div class="learning-stat"><span>Gesammelte XP</span><strong id="learning-xp">0 XP</strong></div><div class="learning-stat"><span>Lernzeit gesamt</span><strong id="learning-minutes">0 Min.</strong></div><div class="learning-stat"><span>Lernflüge</span><strong id="learning-flight-count">0</strong></div>
+          </div>
+          <div class="learning-progress"><div class="learning-progress-track"><div id="learning-progress-fill" class="learning-progress-fill"></div></div><span id="learning-progress-label">0 / 100 XP bis Level 2</span></div>
+          <div id="learning-preflight">
+            <div class="learning-map-heading"><div><div class="eyebrow">FLUGROUTE FESTLEGEN</div><h3>Wohin geht deine nächste Lernreise?</h3></div><span class="learning-map-chip">WORLD MAP · LIVE ROUTE</span></div>
+            <div class="learning-map-wrap">
+              <div id="learning-world-map" role="img" aria-label="Interaktive Weltkarte mit ausgewählter Flugroute"></div>
+              <div class="learning-map-route"><div><span>ABFLUG</span><strong id="learning-origin-label">Nürnberg, Deutschland</strong></div><div class="learning-route-distance"><span>FLUGSTRECKE</span><strong id="learning-distance">ca. 3.000 km</strong></div><div><span>ANKUNFT</span><strong id="learning-destination-label">Paris, Frankreich</strong></div></div>
+            </div>
+            <div class="learning-form learning-flight-form">
+              <label class="field"><span>Abflugort</span><select id="learning-origin"><option value="nuernberg">Nürnberg · Deutschland</option><option value="paris">Paris · Frankreich</option><option value="london">London · Vereinigtes Königreich</option><option value="rom">Rom · Italien</option><option value="madrid">Madrid · Spanien</option><option value="istanbul">Istanbul · Türkei</option><option value="newyork">New York · USA</option><option value="losangeles">Los Angeles · USA</option><option value="tokyo">Tokio · Japan</option><option value="dubai">Dubai · VAE</option><option value="sydney">Sydney · Australien</option><option value="kapstadt">Kapstadt · Südafrika</option></select></label>
+              <label class="field"><span>Reiseziel</span><select id="learning-destination"><option value="paris">Paris · Frankreich</option><option value="nuernberg">Nürnberg · Deutschland</option><option value="london">London · Vereinigtes Königreich</option><option value="rom">Rom · Italien</option><option value="madrid">Madrid · Spanien</option><option value="istanbul">Istanbul · Türkei</option><option value="newyork">New York · USA</option><option value="losangeles">Los Angeles · USA</option><option value="tokyo">Tokio · Japan</option><option value="dubai">Dubai · VAE</option><option value="sydney">Sydney · Australien</option><option value="kapstadt">Kapstadt · Südafrika</option></select></label>
+              <label class="field"><span>Fach</span><select id="learning-subject" required><option value="">Fach auswählen</option><option>Mathematik</option><option>Deutsch</option><option>Englisch</option><option>Französisch</option><option>Spanisch</option><option>Physik</option><option>Chemie</option><option>Biologie</option><option>Geographie</option><option>Geschichte</option><option>Politik und Gesellschaft</option><option>Wirtschaft und Recht</option><option>Informatik</option><option>Sonstiges</option></select></label>
+              <label class="field"><span>Lernziel</span><input id="learning-goal" maxlength="120" placeholder="z. B. Kreisbewegungen wiederholen" autocomplete="off"></label>
+              <label class="field"><span>Geplante Flugzeit</span><select id="learning-duration"><option value="15">15 Minuten · Kurzstrecke</option><option value="25" selected>25 Minuten · Standard</option><option value="45">45 Minuten · Mittelstrecke</option><option value="60">60 Minuten · Langstrecke</option><option value="90">90 Minuten · Interkontinental</option><option value="120">120 Minuten · Fernreise</option></select></label>
+              <label class="field"><span>Flugzeug</span><select id="learning-aircraft"><option>Airbus A320</option><option>Boeing 737</option><option>Airbus A350</option><option>Boeing 787 Dreamliner</option><option>Concorde</option></select></label>
+              <label class="field"><span>Lernmodus</span><select id="learning-mode"><option>Fokus · Keine Ablenkung</option><option>Pomodoro · 25/5</option><option>Intensiv · Volle Konzentration</option><option>Entspannt · Eigenes Tempo</option></select></label>
+            </div>
+            <div class="learning-board-row"><div><strong>Bereit zum Boarding?</strong><span>Überprüfe deine Auswahl. Während des Fluges läuft dein Lerntimer.</span></div><button id="learning-start" class="button button-primary" type="button">✈ Zum Boarding</button></div>
+          </div>
+          <div id="learning-inflight" class="learning-session hidden">
+            <div class="eyebrow">DU BIST IN DER LUFT</div><div id="learning-timer" class="learning-timer">00:00:00</div>
+            <div id="learning-active" class="learning-active"><strong id="learning-active-subject"></strong><span id="learning-active-goal"></span></div>
+            <p class="muted small">Bleib konzentriert und bring deinen Lernflug sicher zu Ende. Jede Lernminute bringt 2 XP.</p>
+            <div class="learning-actions"><button id="learning-finish" class="button button-secondary" type="button">Ankunft bestätigen · Flug beenden</button></div>
+          </div>
+          <p id="learning-message" class="message" role="status"></p>
+          <div class="users-toolbar class-list-heading"><h3>Deine letzten Lernflüge</h3></div><div id="learning-history" class="users-list"><div class="empty-state">Lade Lernflüge …</div></div>
+        </section>
+        <section class="glass users-card timetable-card">
+          <div class="users-toolbar"><div><div class="eyebrow">DEINE KLASSE</div><h3>Mein Stundenplan</h3></div><button id="refresh-student-timetable" class="button button-secondary" type="button">↻ Aktualisieren</button></div>
+          <p id="student-timetable-class" class="muted">Deine Klasse wird geladen …</p>
+          <div id="student-timetable" class="users-list"><div class="loading-line">Lade Stundenplan …</div></div>
+          <p id="student-timetable-message" class="message" role="status"></p>
+        </section>
+
+        <section class="glass users-card timetable-card">
+          <div class="users-toolbar"><div><div class="eyebrow">KLASSENKALENDER</div><h3>Termine deiner Klasse</h3></div><button id="refresh-student-calendar" class="button button-secondary" type="button">↻ Aktualisieren</button></div>
+          <p class="muted">Schulaufgaben, KASL, Tests, Präsentationen und weitere Termine.</p>
+          <div id="student-calendar" class="users-list"><div class="loading-line">Lade Termine …</div></div>
+          <p id="student-calendar-message" class="message" role="status"></p>
+        </section>
+
+        <section class="glass users-card timetable-card" id="student-class-request-card">
+          <div class="eyebrow">KLASSENZUORDNUNG</div><h3>Meine Klasse</h3>
+          <p id="student-current-class" class="muted">Klasseninformationen werden geladen …</p>
+          <p>Du kannst hier eine Klasse auswählen oder einen Klassenwechsel beantragen.</p>
+          <div class="class-form">
+            <label class="field"><span>Gewünschte Klasse</span><select id="student-class-select"><option value="">Klasse auswählen</option></select></label>
+            <div class="class-form-actions"><button type="button" class="button button-primary" id="student-class-submit">Klasse beantragen</button></div>
+          </div>
+          <p id="student-class-request-message" class="message" role="status"></p>
+        </section>
+      </section>
+
+      <section id="admin-panel" class="hidden">
+        <div class="admin-heading"><div><div class="eyebrow">VERWALTUNG</div><h2>Admin-Dashboard</h2><p class="muted">Registrierungen prüfen und Benutzerzugänge verwalten.</p></div><button id="refresh-users" class="button button-secondary" type="button">↻ Aktualisieren</button></div>
+        <div class="admin-stats">
+          <div class="glass stat-card"><span>Alle Accounts</span><strong id="stat-total">—</strong></div>
+          <div class="glass stat-card"><span>Warten auf Freigabe</span><strong id="stat-pending">—</strong></div>
+          <div class="glass stat-card"><span>Freigeschaltet</span><strong id="stat-approved">—</strong></div>
+          <div class="glass stat-card"><span>Gesperrt / abgelehnt</span><strong id="stat-blocked">—</strong></div>
+        </div>
+        <div class="glass users-card">
+          <div class="users-toolbar"><h3>Benutzerverwaltung</h3><span id="users-updated" class="muted small"></span></div>
+          <div class="admin-filters">
+            <label class="field admin-search"><span>Benutzer suchen</span><input id="user-search" type="search" placeholder="Name oder Benutzer-ID"></label>
+            <label class="field admin-filter"><span>Status filtern</span><select id="user-filter"><option value="all">Alle Accounts</option><option value="pending">Warten auf Freigabe</option><option value="approved">Freigeschaltet</option><option value="rejected">Abgelehnt</option><option value="suspended">Gesperrt</option></select></label>
+          </div>
+          <div id="users-list" class="users-list"><div class="loading-line">Lade Benutzer …</div></div><p id="admin-message" class="message" role="status"></p>
+        </div>
+        <p class="admin-note">Die Benutzerverwaltung zeigt keine E-Mail-Adressen. Admin-Konten können hier nicht gesperrt oder verändert werden.</p>
+
+        <div class="admin-heading class-admin-heading"><div><div class="eyebrow">SCHULSTRUKTUR</div><h2>Klassenverwaltung</h2><p class="muted">Lege Klassen an und verwalte bestehende Lerngruppen.</p></div><button id="refresh-classes" class="button button-secondary" type="button">↻ Klassen aktualisieren</button></div>
+        <div class="glass users-card">
+          <h3 id="class-form-title">Neue Klasse anlegen</h3>
+          <form id="class-form" class="class-form">
+            <input id="class-edit-id" type="hidden">
+            <label class="field"><span>Jahrgangsstufe</span><select id="class-grade" required><option value="">Bitte auswählen</option><option value="5">5. Klasse</option><option value="6">6. Klasse</option><option value="7">7. Klasse</option><option value="8">8. Klasse</option><option value="9">9. Klasse</option><option value="10">10. Klasse</option><option value="11">11. Klasse</option><option value="12">Q12</option><option value="13">Q13</option></select></label>
+            <label class="field"><span>Klassenname</span><input id="class-name" maxlength="20" placeholder="z. B. 11a oder Q12" required></label>
+            <label class="field"><span>Ausbildungsrichtung (optional)</span><input id="class-branch" maxlength="40" placeholder="z. B. NTG"></label>
+            <label class="field"><span>Schuljahr</span><input id="class-year" maxlength="20" placeholder="z. B. 2026/27" required></label>
+            <div class="class-form-actions"><button id="class-submit" class="button button-primary" type="submit">Klasse speichern</button><button id="class-cancel" class="button button-ghost hidden" type="button">Abbrechen</button></div>
+          </form>
+          <p id="class-message" class="message" role="status"></p>
+          <div class="users-toolbar class-list-heading"><h3>Vorhandene Klassen</h3><span id="classes-count" class="muted small"></span></div>
+          <div id="classes-list" class="users-list"><div class="loading-line">Lade Klassen …</div></div>
+        </div>
+
+        <div class="admin-heading class-admin-heading"><div><div class="eyebrow">UNTERRICHTSPLANUNG</div><h2>Stundenplanverwaltung</h2><p class="muted">Erstelle und bearbeite Stundenpläne für deine Klassen.</p></div><button id="refresh-admin-timetable" class="button button-secondary" type="button">↻ Aktualisieren</button></div>
+        <div class="glass users-card">
+          <form id="timetable-form" class="class-form">
+            <input id="timetable-edit-id" type="hidden">
+            <label class="field"><span>Klasse</span><select id="timetable-class" required><option value="">Klasse auswählen</option></select></label>
+            <label class="field"><span>Wochentag</span><select id="timetable-weekday" required><option value="1">Montag</option><option value="2">Dienstag</option><option value="3">Mittwoch</option><option value="4">Donnerstag</option><option value="5">Freitag</option><option value="6">Samstag</option></select></label>
+            <label class="field"><span>Unterrichtsstunde</span><select id="timetable-period" required><option value="1">1. Stunde</option><option value="2">2. Stunde</option><option value="3">3. Stunde</option><option value="4">4. Stunde</option><option value="5">5. Stunde</option><option value="6">6. Stunde</option><option value="7">7. Stunde</option><option value="8">8. Stunde</option><option value="9">9. Stunde</option><option value="10">10. Stunde</option></select></label>
+            <label class="field"><span>Fach</span><input id="timetable-subject" maxlength="80" placeholder="z. B. Mathematik" required></label>
+            <label class="field"><span>Lehrer</span><input id="timetable-teacher" maxlength="80" placeholder="z. B. Herr Müller"></label>
+            <label class="field"><span>Raum</span><input id="timetable-room" maxlength="40" placeholder="z. B. A204"></label>
+            <label class="field"><span>Beginn</span><input id="timetable-start" type="time"></label>
+            <label class="field"><span>Ende</span><input id="timetable-end" type="time"></label>
+            <div class="class-form-actions"><button id="timetable-submit" class="button button-primary" type="submit">Stunde speichern</button><button id="timetable-cancel" class="button button-ghost hidden" type="button">Abbrechen</button></div>
+          </form>
+          <p id="timetable-admin-message" class="message" role="status"></p>
+          <div class="users-toolbar class-list-heading"><h3>Vorhandene Unterrichtsstunden</h3></div>
+          <div id="admin-timetable" class="users-list"><div class="loading-line">Wähle eine Klasse aus.</div></div>
+        </div>
+
+        <div class="admin-heading class-admin-heading"><div><div class="eyebrow">SCHULTERMINE</div><h2>Klassenkalender verwalten</h2><p class="muted">Erstelle Termine für eine bestimmte Klasse und bearbeite sie später.</p></div><button id="refresh-admin-calendar" class="button button-secondary" type="button">↻ Aktualisieren</button></div>
+        <div class="glass users-card">
+          <form id="calendar-form" class="class-form">
+            <input id="calendar-edit-id" type="hidden">
+            <label class="field"><span>Klasse</span><select id="calendar-class" required><option value="">Klasse auswählen</option></select></label>
+            <label class="field"><span>Kategorie</span><select id="calendar-type" required>
+              <option value="schulaufgabe">Schulaufgabe</option><option value="kasl">KASL</option><option value="test">Test</option><option value="referat">Referat / Präsentation</option><option value="abgabe">Abgabe</option><option value="sonstiges">Sonstiges</option>
+            </select></label>
+            <label class="field"><span>Titel</span><input id="calendar-title" maxlength="120" placeholder="z. B. Mathematik – Analysis" required></label>
+            <label class="field"><span>Beginn</span><input id="calendar-start" type="datetime-local" required></label>
+            <label class="field"><span>Ende (optional)</span><input id="calendar-end" type="datetime-local"></label>
+            <label class="field"><span>Beschreibung (optional)</span><input id="calendar-description" maxlength="500" placeholder="Themen, Hinweise oder Materialien"></label>
+            <div class="class-form-actions"><button id="calendar-submit" class="button button-primary" type="submit">Termin speichern</button><button id="calendar-cancel" class="button button-ghost hidden" type="button">Abbrechen</button></div>
+          </form>
+          <p id="calendar-admin-message" class="message" role="status"></p>
+          <div class="users-toolbar class-list-heading"><h3>Termine der ausgewählten Klasse</h3></div>
+          <div id="admin-calendar" class="users-list"><div class="empty-state">Wähle eine Klasse aus.</div></div>
+        </div>
+
+        <div class="admin-heading class-admin-heading"><div><div class="eyebrow">KLASSENZUORDNUNG</div><h2>Klassenanträge</h2><p class="muted">Prüfe Anträge auf Aufnahme oder Klassenwechsel.</p></div><button id="refresh-class-requests" class="button button-secondary" type="button">↻ Aktualisieren</button></div>
+        <div class="glass users-card"><div id="class-requests-list" class="users-list"><div class="loading-line">Lade Anträge …</div></div><p id="class-requests-message" class="message" role="status"></p></div>
+      </section>
+    </section>
+    <footer><span>© 2027 Chris Class</span><span>Einfacher lernen. Besser organisiert.</span></footer>
+  </main>
+</body>
+</html>
