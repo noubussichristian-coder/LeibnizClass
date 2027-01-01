@@ -3,7 +3,16 @@
 
   const cfg = window.CHRIS_CLASS_CONFIG || {};
   const $ = (id) => document.getElementById(id);
-  const state = { mode: "login", supabase: null, user: null, profile: null, users: [], classes: [], busy: false };
+  const state = {
+  mode: "login",
+  supabase: null,
+  user: null,
+  profile: null,
+  users: [],
+  classes: [],
+  classRequests: [],
+  busy: false
+};
 
   function setMessage(id, message, isError = false) {
     const el = $(id);
