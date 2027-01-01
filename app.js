@@ -263,6 +263,213 @@
     await loadClasses();
   }
 
+  function initStudentClassUI() {
+  const panel = $("student-panel");
+  if (!panel || $("student-class-request-card")) return;
+
+  panel.insertAdjacentHTML("afterbegin", `
+    <section class="class-row" id="student-class-request-card">
+      <h3>Meine Klasse</h3>
+      <p id="student-current-class">Klasseninformationen werden geladen ...</p>
+      <p>Du kannst hier deine Klasse auswählen oder einen Klassenwechsel beantragen.</p>
+      <select id="student-class-select">
+        <option value="">Klasse auswählen</option>
+      </select>
+      <button type="button" id="student-class-submit">Klasse beantragen</button>
+      <p id="student-class-request-message"></p>
+    </section>
+  `);
+
+  $("student-class-submit").addEventListener("click", submitStudentClassRequest);
+  loadStudentClassOptions();
+}
+
+async function loadStudentClassOptions() {
+  const select = $("student-class-select");
+  if (!select || !state.profile) return;
+
+  const { data, error } = await state.supabase
+    .from("cc_classes")
+    .select("id, grade, class_name, branch, school_year")
+    .eq("school_id", state.profile.school_id)
+    .eq("active", true)
+    .order("grade");
+
+  if (error) {
+    setMessage("student-class-request-message", error.message, true);
+    return;
+  }
+
+  state.classes = data || [];
+
+  select.innerHTML = '<option value="">Klasse auswählen</option>';
+
+  state.classes.forEach((c) => {
+    const option = document.createElement("option");
+    option.value = c.id;
+    option.textContent = `${c.grade}. Klasse – ${c.class_name}${c.branch ? " (" + c.branch + ")" : ""}`;
+    select.appendChild(option);
+  });
+
+  const current = state.classes.find((c) => c.id === state.profile.class_id);
+  $("student-current-class").textContent = current
+    ? `Deine aktuelle Klasse: ${current.grade}. Klasse – ${current.class_name}`
+    : "Dir wurde noch keine Klasse zugewiesen.";
+
+  loadMyClassRequest();
+}
+
+async function loadMyClassRequest() {
+  const { data, error } = await state.supabase
+    .from("cc_class_requests")
+    .select("id, requested_class_id, status, created_at")
+    .eq("user_id", state.user.id)
+    .order("created_at", { ascending: false })
+    .limit(1);
+
+  if (error) return;
+
+  const request = data?.[0];
+  const message = $("student-class-request-message");
+  if (!message || !request) return;
+
+  const requested = state.classes.find((c) => c.id === request.requested_class_id);
+  const className = requested
+    ? `${requested.grade}. Klasse – ${requested.class_name}`
+    : "ausgewählte Klasse";
+
+  if (request.status === "pending") {
+    message.textContent = `Dein Antrag für ${className} wird noch geprüft.`;
+  } else if (request.status === "approved") {
+    message.textContent = `Dein Antrag für ${className} wurde genehmigt.`;
+  } else {
+    message.textContent = `Dein Antrag für ${className} wurde abgelehnt. Du kannst einen neuen Antrag stellen.`;
+  }
+}
+
+async function submitStudentClassRequest() {
+  const classId = $("student-class-select")?.value;
+  if (!classId) {
+    setMessage("student-class-request-message", "Bitte wähle zuerst eine Klasse aus.", true);
+    return;
+  }
+
+  const button = $("student-class-submit");
+  button.disabled = true;
+
+  const { error } = await state.supabase.rpc("cc_submit_class_request", {
+    p_class_id: classId
+  });
+
+  button.disabled = false;
+
+  if (error) {
+    setMessage("student-class-request-message", error.message, true);
+    return;
+  }
+
+  setMessage("student-class-request-message", "Dein Klassenantrag wurde erfolgreich gesendet.");
+  loadMyClassRequest();
+}
+
+function initAdminClassRequestsUI() {
+  const panel = $("admin-panel");
+  if (!panel || $("class-requests-section")) return;
+
+  panel.insertAdjacentHTML("afterbegin", `
+    <section class="class-row" id="class-requests-section">
+      <h2>Klassenanträge</h2>
+      <button type="button" id="refresh-class-requests">Aktualisieren</button>
+      <div id="class-requests-list">Lade Anträge ...</div>
+      <p id="class-requests-message"></p>
+    </section>
+  `);
+
+  $("refresh-class-requests").addEventListener("click", loadClassRequests);
+}
+
+async function loadClassRequests() {
+  const list = $("class-requests-list");
+  if (!list) return;
+
+  list.innerHTML = "Lade Anträge ...";
+
+  const { data: requests, error } = await state.supabase
+    .from("cc_class_requests")
+    .select("id, user_id, requested_class_id, created_at")
+    .eq("status", "pending")
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    list.textContent = error.message;
+    return;
+  }
+
+  if (!requests?.length) {
+    list.textContent = "Aktuell gibt es keine offenen Klassenanträge.";
+    return;
+  }
+
+  const userIds = [...new Set(requests.map((r) => r.user_id))];
+  const classIds = [...new Set(requests.map((r) => r.requested_class_id))];
+
+  const [{ data: profiles }, { data: classes }] = await Promise.all([
+    state.supabase.from("cc_profiles")
+      .select("user_id, display_name")
+      .in("user_id", userIds),
+    state.supabase.from("cc_classes")
+      .select("id, grade, class_name, branch")
+      .in("id", classIds)
+  ]);
+
+  const profileMap = new Map((profiles || []).map((p) => [p.user_id, p]));
+  const classMap = new Map((classes || []).map((c) => [c.id, c]));
+
+  list.innerHTML = requests.map((r) => {
+    const profile = profileMap.get(r.user_id);
+    const cls = classMap.get(r.requested_class_id);
+    const student = escapeHtml(profile?.display_name || "Unbekannter Schüler");
+    const className = cls
+      ? `${cls.grade}. Klasse – ${escapeHtml(cls.class_name)}${cls.branch ? " (${escapeHtml(cls.branch)})" : ""}`
+      : "Unbekannte Klasse";
+
+    return `
+      <div class="class-row">
+        <strong>${student}</strong>
+        <p>Beantragt: ${className}</p>
+        <button type="button" data-class-request-action="approve" data-request-id="${r.id}">Genehmigen</button>
+        <button type="button" data-class-request-action="reject" data-request-id="${r.id}">Ablehnen</button>
+      </div>
+    `;
+  }).join("");
+}
+
+async function handleClassRequestAction(requestId, action, button) {
+  button.disabled = true;
+
+  const functionName = action === "approve"
+    ? "cc_approve_class_request"
+    : "cc_reject_class_request";
+
+  const { error } = await state.supabase.rpc(functionName, {
+    p_request_id: requestId
+  });
+
+  if (error) {
+    button.disabled = false;
+    setMessage("class-requests-message", error.message, true);
+    return;
+  }
+
+  setMessage(
+    "class-requests-message",
+    action === "approve" ? "Klassenantrag genehmigt." : "Klassenantrag abgelehnt."
+  );
+
+  await loadClassRequests();
+  await loadUsers();
+}
+  
   async function handleAuth(event) {
     event.preventDefault();
     setMessage("auth-message", "");
